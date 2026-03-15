@@ -2,7 +2,7 @@
 沧县麻将 - 后端 Flask + WebSocket 服务器
 完整游戏逻辑
 """
-from flask import Flask, render_template, request
+from flask import Flask, request
 from flask_socketio import SocketIO, emit, join_room
 import socket
 import random
