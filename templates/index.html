@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>沧县麻将 - 局域网版</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #fff;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        h1 {
+            text-align: center;
+            font-size: 2.5rem;
+            margin: 30px 0;
+            text-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+        }
+        
+        h1 span {
+            color: #ffd700;
+        }
+        
+        .status {
+            text-align: center;
+            padding: 15px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+            margin-bottom: 30px;
+        }
+        
+        .ip-address {
+            font-size: 1.2rem;
+            color: #4ade80;
+        }
+        
+        .game-area {
+            display: none;
+        }
+        
+        .login-area {
+            max-width: 400px;
+            margin: 0 auto;
+            background: rgba(255,255,255,0.1);
+            padding: 30px;
+            border-radius: 15px;
+        }
+        
+        .login-area input {
+            width: 100%;
+            padding: 12px;
+            margin: 10px 0;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+        
+        .login-area button {
+            width: 100%;
+            padding: 12px;
+            background: #ffd700;
+            color: #1a1a2e;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+        
+        .login-area button:hover {
+            background: #ffed4a;
+        }
+        
+        .players-list {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(0,0,0,0.2);
+            border-radius: 10px;
+        }
+        
+        .player-item {
+            padding: 8px;
+            margin: 5px 0;
+            background: rgba(255,255,255,0.1);
+            border-radius: 5px;
+        }
+        
+        .player-item.ai {
+            color: #60a5fa;
+        }
+        
+        .player-item.ready {
+            border-left: 3px solid #4ade80;
+        }
+        
+        .waiting {
+            text-align: center;
+            color: #9ca3af;
+            margin-top: 20px;
+        }
+        
+        .mahjong-table {
+            width: 100%;
+            height: 400px;
+            background: #0f766e;
+            border-radius: 200px;
+            border: 10px solid #115e59;
+            position: relative;
+            margin: 30px auto;
+            max-width: 600px;
+        }
+        
+        .player-position {
+            position: absolute;
+            padding: 10px 20px;
+            background: rgba(0,0,0,0.5);
+            border-radius: 10px;
+        }
+        
+        .player-position.top { top: 10px; left: 50%; transform: translateX(-50%); }
+        .player-position.right { top: 50%; right: 10px; transform: translateY(-50%); }
+        .player-position.bottom { bottom: 10px; left: 50%; transform: translateX(-50%); }
+        .player-position.left { top: 50%; left: 10px; transform: translateY(-50%); }
+        
+        .tiles-area {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 5px;
+            margin: 20px;
+        }
+        
+        .tile {
+            width: 40px;
+            height: 55px;
+            background: #fff;
+            border-radius: 5px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            color: #333;
+            cursor: pointer;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+        }
+        
+        .tile:hover {
+            transform: translateY(-5px);
+        }
+        
+        .tile.selected {
+            background: #ffd700;
+            transform: translateY(-10px);
+        }
+        
+        .actions {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        
+        .action-btn {
+            padding: 10px 25px;
+            border: none;
+            border-radius: 8px;
+            font-size: 1rem;
+            cursor: pointer;
+        }
+        
+        .action-btn.hu { background: #ef4444; color: white; }
+        .action-btn.peng { background: #3b82f6; color: white; }
+        .action-btn.gang { background: #f59e0b; color: white; }
+        .action-btn.chu { background: #10b981; color: white; }
+        
+        .message {
+            text-align: center;
+            padding: 10px;
+            margin: 10px 0;
+            background: rgba(255,215,0,0.2);
+            border-radius: 5px;
+        }
+        
+        .ready-btn {
+            width: 100%;
+            padding: 15px;
+            background: #10b981;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+        
+        .ready-btn:hover {
+            background: #059669;
+        }
+        
+        .ready-btn.ready {
+            background: #6b7280;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🀄 沧县<span>麻将</span></h1>
+        
+        <div class="status">
+            <p>🎯 服务器运行中</p>
+            <p class="ip-address">局域网地址: <strong id="serverIp">获取中...</strong></p>
+        </div>
+        
+        <!-- 登录区域 -->
+        <div class="login-area" id="loginArea">
+            <h2 style="text-align: center; margin-bottom: 20px;">加入游戏</h2>
+            <input type="text" id="playerName" placeholder="请输入你的名字" />
+            <input type="text" id="roomId" placeholder="房间号 (留空自动创建)" />
+            <button onclick="joinGame()">加入房间</button>
+            
+            <div class="players-list" id="playersList" style="display: none;">
+                <h3>房间内玩家:</h3>
+                <div id="playerItems"></div>
+            </div>
+            
+            <div class="waiting" id="waitingMsg" style="display: none;">
+                等待其他玩家加入...
+            </div>
+            
+            <button class="ready-btn" id="readyBtn" onclick="setReady()" style="display: none;">
+                我准备好了！
+            </button>
+        </div>
+        
+        <!-- 游戏区域 -->
+        <div class="game-area" id="gameArea">
+            <div class="mahjong-table">
+                <div class="player-position top">上家</div>
+                <div class="player-position right">下家</div>
+                <div class="player-position left">对家</div>
+                <div class="player-position bottom" id="myPosition">我</div>
+            </div>
+            
+            <div class="message" id="gameMessage">
+                等待开始...
+            </div>
+            
+            <div class="tiles-area" id="myTiles">
+                <!-- 玩家手牌 -->
+            </div>
+            
+            <div class="actions" id="actionButtons" style="display: none;">
+                <button class="action-btn chu" onclick="chuTile()">出牌</button>
+                <button class="action-btn peng" onclick="pengTile()">碰</button>
+                <button class="action-btn gang" onclick="gangTile()">杠</button>
+                <button class="action-btn hu" onclick="huTile()">胡</button>
+            </div>
+        </div>
+    </div>
+    
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script>
+        const socket = io();
+        let myName = '';
+        let myRoom = '';
+        let myTiles = [];
+        let selectedTile = null;
+        let isReady = false;
+        let playerCount = 0;
+        
+        // 获取服务器IP
+        fetch('/get-ip')
+            .then(r => r.json())
+            .then(data => {
+                document.getElementById('serverIp').textContent = data.ip;
+            });
+        
+        function joinGame() {
+            const name = document.getElementById('playerName').value.trim();
+            const room = document.getElementById('roomId').value.trim() || 'room1';
+            
+            if (!name) {
+                alert('请输入名字');
+                return;
+            }
+            
+            myName = name;
+            myRoom = room;
+            
+            // 禁用按钮，防止重复点击
+            document.querySelector('.login-area button').disabled = true;
+            document.querySelector('.login-area button').textContent = '加入中...';
+            
+            socket.emit('join_room', {
+                room_id: room,
+                player_name: name
+            });
+            
+            document.getElementById('waitingMsg').style.display = 'block';
+        }
+        
+        socket.on('connected', (data) => {
+            console.log('已连接到服务器');
+        });
+        
+        socket.on('player_joined', (data) => {
+            const list = document.getElementById('playerItems');
+            list.innerHTML = data.players.map((name, idx) => 
+                `<div class="player-item">${name}</div>`
+            ).join('');
+            
+            document.getElementById('playersList').style.display = 'block';
+            
+            playerCount = data.player_count;
+            
+            // 2人以上显示准备按钮
+            if (playerCount >= 2) {
+                document.getElementById('readyBtn').style.display = 'block';
+                document.getElementById('waitingMsg').textContent = '人够了，点击下方按钮准备开始！';
+                document.getElementById('waitingMsg').style.display = 'block';
+            } else {
+                document.getElementById('waitingMsg').textContent = '等待其他玩家加入...';
+                document.getElementById('waitingMsg').style.display = 'block';
+            }
+        });
+        
+        function setReady() {
+            isReady = !isReady;
+            const btn = document.getElementById('readyBtn');
+            
+            if (isReady) {
+                btn.textContent = '已准备！等待其他玩家...';
+                btn.classList.add('ready');
+            } else {
+                btn.textContent = '我准备好了！';
+                btn.classList.remove('ready');
+            }
+            
+            socket.emit('player_ready', {
+                room_id: myRoom
+            });
+        }
+        
+        socket.on('player_left', (data) => {
+            const list = document.getElementById('playerItems');
+            list.innerHTML = data.players.map(p => 
+                `<div class="player-item">${p}</div>`
+            ).join('');
+            
+            if (data.players.length < 2) {
+                document.getElementById('readyBtn').style.display = 'none';
+            }
+        });
+        
+        socket.on('player_ready_status', (data) => {
+            const list = document.getElementById('playerItems');
+            list.innerHTML = data.players.map((name, idx) => 
+                `<div class="player-item ${data.ready[idx] ? 'ready' : ''}">${name} ${data.ready[idx] ? '✓ 已准备' : ''}</div>`
+            ).join('');
+            
+            if (data.can_start) {
+                document.getElementById('waitingMsg').textContent = '所有玩家已准备，游戏即将开始！';
+            }
+        });
+        
+        socket.on('room_full', (data) => {
+            alert(data.message);
+        });
+        
+        socket.on('already_in_room', (data) => {
+            alert(data.message);
+            // 刷新页面状态
+            document.getElementById('loginArea').style.display = 'none';
+            document.getElementById('gameArea').style.display = 'block';
+        });
+        
+        socket.on('game_start', (data) => {
+            document.getElementById('loginArea').style.display = 'none';
+            document.getElementById('gameArea').style.display = 'block';
+            
+            myTiles = data.tiles;
+            renderTiles();
+            
+            document.getElementById('gameMessage').textContent = '游戏开始！';
+            document.getElementById('actionButtons').style.display = 'flex';
+        });
+        
+        function renderTiles() {
+            const container = document.getElementById('myTiles');
+            container.innerHTML = myTiles.map((tile, idx) => 
+                `<div class="tile ${selectedTile === idx ? 'selected' : ''}" 
+                      onclick="selectTile(${idx})">${tile}</div>`
+            ).join('');
+        }
+        
+        function selectTile(idx) {
+            selectedTile = idx;
+            renderTiles();
+        }
+        
+        function chuTile() {
+            if (selectedTile === null) {
+                alert('请先选择一张牌');
+                return;
+            }
+            
+            socket.emit('player_action', {
+                room_id: myRoom,
+                action: 'chu',
+                tile: myTiles[selectedTile]
+            });
+            
+            myTiles.splice(selectedTile, 1);
+            selectedTile = null;
+            renderTiles();
+        }
+        
+        function pengTile() {
+            socket.emit('player_action', {
+                room_id: myRoom,
+                action: 'peng',
+                tile: null
+            });
+        }
+        
+        function gangTile() {
+            socket.emit('player_action', {
+                room_id: myRoom,
+                action: 'gang',
+                tile: null
+            });
+        }
+        
+        function huTile() {
+            socket.emit('player_action', {
+                room_id: myRoom,
+                action: 'hu',
+                tile: null
+            });
+        }
+        
+        socket.on('action_result', (data) => {
+            document.getElementById('gameMessage').textContent = 
+                `${data.player} 进行了 ${data.action}`;
+        });
+    </script>
+</body>
+</html>
