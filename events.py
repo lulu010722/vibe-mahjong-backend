@@ -62,11 +62,18 @@ def register_handlers(socketio: SocketIO) -> None:
         player: dict = {'sid': request.sid, 'name': player_name, 'ready': False}
         add_player_to_room(room, player)
 
+        # 广播给房间所有人，包括自己
         emit('player_joined', {
             'player': player_name,
             'players': [p['name'] for p in room['players']],
             'player_count': len(room['players'])
         }, room=room_id)
+
+        # 单独发送给自己确认
+        emit('self_joined', {
+            'player': player_name,
+            'player_index': len(room['players']) - 1
+        }, room=request.sid)
 
         logger.info(f"玩家 {player_name} 加入房间 {room_id}")
 
