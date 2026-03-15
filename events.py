@@ -69,12 +69,6 @@ def register_handlers(socketio: SocketIO) -> None:
             'player_count': len(room['players'])
         }, room=room_id)
 
-        # 单独发送给自己确认
-        emit('self_joined', {
-            'player': player_name,
-            'player_index': len(room['players']) - 1
-        }, room=request.sid)
-
         logger.info(f"玩家 {player_name} 加入房间 {room_id}")
 
     @socketio.on('player_ready')
