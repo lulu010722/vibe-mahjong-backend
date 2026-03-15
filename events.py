@@ -14,8 +14,8 @@ from game import (
     is_room_full,
     is_player_in_room,
     init_game,
-    check_hu
 )
+from algorithm.mahjong import check_hu, check_peng, check_gang, get_hu_type
 import logging
 
 logger = logging.getLogger(__name__)

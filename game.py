@@ -5,6 +5,7 @@ import random
 from typing import TypedDict
 
 from config import TILES
+from algorithm.mahjong import check_hu, check_peng, check_gang, get_hu_type, check_ting
 
 
 class Player(TypedDict):
