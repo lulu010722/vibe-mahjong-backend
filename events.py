@@ -32,12 +32,64 @@ def register_handlers(socketio: SocketIO) -> None:
     @socketio.on('disconnect')
     def handle_disconnect() -> None:
         logger.info(f"客户端断开: {request.sid}")
+        disconnected_room_id = None
+        
         for room_id, room in rooms.items():
+            # 检查该玩家是否在这个房间
+            player_in_room = any(p['sid'] == request.sid for p in room['players'])
+            if not player_in_room:
+                continue
+                
+            disconnected_player_name = None
+            for p in room['players']:
+                if p['sid'] == request.sid:
+                    disconnected_player_name = p['name']
+                    break
+            
+            # 从房间移除玩家
             remove_player_from_room(room, request.sid)
+            disconnected_room_id = room_id
+            
             if room['players']:
                 emit('player_left', {
-                    'players': [p['name'] for p in room['players']]
+                    'players': [p['name'] for p in room['players']],
+                    'disconnected': disconnected_player_name
                 }, room=room_id)
+                
+                # 如果游戏正在进行中
+                if room.get('game_status') == 'playing':
+                    # 检查剩余玩家数量
+                    remaining_players = len(room['players'])
+                    
+                    if remaining_players < 2:
+                        # 玩家不足，游戏结束
+                        room['game_status'] = 'ended'
+                        emit('game_over', {
+                            'message': f'玩家 {disconnected_player_name} 断开，游戏结束！'
+                        }, room=room_id)
+                    else:
+                        # 通知其他玩家有人断开了
+                        emit('player_disconnected', {
+                            'player': disconnected_player_name,
+                            'remaining': remaining_players,
+                            'message': f'玩家 {disconnected_player_name} 已断开连接'
+                        }, room=room_id)
+                        
+                        # 如果断开的玩家是当前出牌者，切换到下一个玩家
+                        if 'current_player' in room:
+                            old_idx = room.get('current_player', 0)
+                            if old_idx >= len(room['players']):
+                                room['current_player'] = 0
+                            
+                            # 通知下一个玩家
+                            next_player = room['players'][room['current_player']]
+                            emit('your_turn', {
+                                'action': 'mo',
+                                'message': '上家已断开，请摸牌继续'
+                            }, room=next_player['sid'])
+        
+        if disconnected_room_id:
+            logger.info(f"玩家断开房间 {disconnected_room_id}")
 
     @socketio.on('join_room')
     def handle_join_room(data: dict) -> None:
