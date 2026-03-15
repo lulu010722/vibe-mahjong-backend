@@ -36,9 +36,5 @@ def get_local_ip() -> str:
 
 if __name__ == '__main__':
     local_ip = get_local_ip()
-    print(f"\n🎱 沧县麻将服务器启动!")
-    print(f"   WebSocket: ws://localhost:5000")
-    print(f"   局域网: ws://{local_ip}:5000")
-    print(f"\n🀄 4个玩家准备后自动开始游戏\n")
-
+    print(f"服务器已启动，访问地址: http://{local_ip}:5000")
     socketio.run(app, host='0.0.0.0', port=5000, debug=True)

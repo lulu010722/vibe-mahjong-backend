@@ -2,7 +2,7 @@
 Socket 事件处理模块
 """
 from flask import Request, request
-from flask_socketio import Emit, Room, SocketIO, emit, join_room
+from flask_socketio import SocketIO, emit, join_room
 
 from game import (
     Room,
