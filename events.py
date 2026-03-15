@@ -43,6 +43,8 @@ def register_handlers(socketio: SocketIO) -> None:
     def handle_join_room(data: dict) -> None:
         room_id: str = data.get('room_id', '')
         player_name: str = data.get('player_name', f'玩家{request.sid[:4]}')
+        
+        logger.info(f"收到加入房间请求: room_id={room_id}, player_name={player_name}, sid={request.sid}")
 
         room = get_room(room_id)
 
