@@ -1,28 +1,36 @@
 """
 Socket 事件处理模块
 """
-from flask import request
-from flask_socketio import emit, join_room
+from flask import Request, request
+from flask_socketio import Emit, Room, SocketIO, emit, join_room
+
 from game import (
-    rooms, create_room, get_room, add_player_to_room,
-    remove_player_from_room, is_room_full, is_player_in_room,
-    init_game, check_hu
+    Room,
+    rooms,
+    create_room,
+    get_room,
+    add_player_to_room,
+    remove_player_from_room,
+    is_room_full,
+    is_player_in_room,
+    init_game,
+    check_hu
 )
 import logging
 
 logger = logging.getLogger(__name__)
 
 
-def register_handlers(socketio):
+def register_handlers(socketio: SocketIO) -> None:
     """注册所有Socket事件处理器"""
 
     @socketio.on('connect')
-    def handle_connect():
+    def handle_connect() -> None:
         logger.info(f"客户端连接: {request.sid}")
         emit('connected', {'status': 'ok'})
 
     @socketio.on('disconnect')
-    def handle_disconnect():
+    def handle_disconnect() -> None:
         logger.info(f"客户端断开: {request.sid}")
         for room_id, room in rooms.items():
             remove_player_from_room(room, request.sid)
@@ -32,30 +40,26 @@ def register_handlers(socketio):
                 }, room=room_id)
 
     @socketio.on('join_room')
-    def handle_join_room(data):
-        room_id = data.get('room_id')
-        player_name = data.get('player_name', f'玩家{request.sid[:4]}')
+    def handle_join_room(data: dict) -> None:
+        room_id: str = data.get('room_id', '')
+        player_name: str = data.get('player_name', f'玩家{request.sid[:4]}')
 
         room = get_room(room_id)
 
-        # 检查是否已在房间中
         if room and is_player_in_room(room, request.sid):
             emit('already_in_room', {'message': '你已经在房间里了'})
             return
 
         join_room(room_id)
 
-        # 创建新房间（如果不存在）
         if not room:
             room = create_room(room_id)
 
-        # 检查房间是否已满
         if is_room_full(room):
             emit('room_full', {'message': '房间已满'})
             return
 
-        # 添加玩家
-        player = {'sid': request.sid, 'name': player_name, 'ready': False}
+        player: dict = {'sid': request.sid, 'name': player_name, 'ready': False}
         add_player_to_room(room, player)
 
         emit('player_joined', {
@@ -67,13 +71,12 @@ def register_handlers(socketio):
         logger.info(f"玩家 {player_name} 加入房间 {room_id}")
 
     @socketio.on('player_ready')
-    def handle_player_ready(data):
-        room_id = data.get('room_id')
+    def handle_player_ready(data: dict) -> None:
+        room_id: str = data.get('room_id', '')
         room = get_room(room_id)
         if not room:
             return
 
-        # 标记玩家准备好
         for p in room['players']:
             if p['sid'] == request.sid:
                 p['ready'] = True
@@ -88,11 +91,10 @@ def register_handlers(socketio):
             'can_start': all_ready and players_count >= 2
         }, room=room_id)
 
-        # 满足条件则开始游戏
         if all_ready and players_count >= 2:
             _start_game(socketio, room_id)
 
-    def _start_game(socketio, room_id):
+    def _start_game(socketio: SocketIO, room_id: str) -> None:
         """开始游戏"""
         room = get_room(room_id)
         if not room:
@@ -101,7 +103,6 @@ def register_handlers(socketio):
         num_players = len(room['players'])
         init_game(room)
 
-        # 通知所有玩家游戏开始
         for i, player in enumerate(room['players']):
             hand = room['player_hands'][player['sid']]
             emit('game_start', {
@@ -112,7 +113,6 @@ def register_handlers(socketio):
                 'message': f"游戏开始！你是{'庄家' if i == room['zhuangjia'] else '闲家'}"
             }, room=player['sid'])
 
-        # 通知当前玩家摸牌
         current_player = room['players'][room['current_player']]
         emit('your_turn', {
             'action': 'mo',
@@ -122,19 +122,21 @@ def register_handlers(socketio):
         logger.info(f"房间 {room_id} 游戏开始")
 
     @socketio.on('player_action')
-    def handle_player_action(data):
-        room_id = data.get('room_id')
-        action = data.get('action')
-        tile = data.get('tile')
+    def handle_player_action(data: dict) -> None:
+        room_id: str = data.get('room_id', '')
+        action: str = data.get('action', '')
+        tile: str | None = data.get('tile')
 
         room = get_room(room_id)
         if not room:
             return
 
         player_sid = request.sid
-        player_idx = next((i for i, p in enumerate(room['players']) if p['sid'] == player_sid), -1)
+        player_idx = next(
+            (i for i, p in enumerate(room['players']) if p['sid'] == player_sid),
+            -1
+        )
 
-        # 检查是否轮到该玩家
         if player_idx != room['current_player']:
             emit('error', {'message': '还没轮到你'})
             return
@@ -144,20 +146,16 @@ def register_handlers(socketio):
 
         if action == 'mo':
             _handle_mo(socketio, room, player_sid, hand)
-
         elif action == 'chu':
-            _handle_chu(socketio, room, player_idx, player_name, player_sid, hand, tile, data)
-
+            _handle_chu(socketio, room, player_idx, player_name, player_sid, hand, tile, room_id)
         elif action == 'peng':
-            _handle_peng(socketio, room, player_name, player_sid, hand, data)
-
+            _handle_peng(socketio, room, player_name, player_sid, hand, room_id)
         elif action == 'gang':
-            _handle_gang(socketio, room, player_name, player_sid, hand, data)
-
+            _handle_gang(socketio, room, player_name, player_sid, hand, room_id)
         elif action == 'hu':
-            _handle_hu(socketio, room, player_name, tile, data)
+            _handle_hu(socketio, room, player_name, tile, room_id)
 
-    def _handle_mo(socketio, room, player_sid, hand):
+    def _handle_mo(socketio: SocketIO, room: Room, player_sid: str, hand: list[str]) -> None:
         """处理摸牌"""
         if room['draw_index'] >= len(room['all_tiles']):
             emit('game_over', {'message': '流局，牌摸完了'})
@@ -175,7 +173,6 @@ def register_handlers(socketio):
             'remaining': len(room['all_tiles']) - room['draw_index']
         }, room=player_sid)
 
-        # 检查是否可以胡
         if check_hu(hand):
             emit('can_action', {
                 'actions': ['hu', 'chu'],
@@ -187,20 +184,27 @@ def register_handlers(socketio):
                 'message': '请出牌'
             }, room=player_sid)
 
-    def _handle_chu(socketio, room, player_idx, player_name, player_sid, hand, tile, data):
+    def _handle_chu(
+        socketio: SocketIO,
+        room: Room,
+        player_idx: int,
+        player_name: str,
+        player_sid: str,
+        hand: list[str],
+        tile: str | None,
+        room_id: str
+    ) -> None:
         """处理出牌"""
         if tile and tile in hand:
             hand.remove(tile)
             room['deposited_tiles'].append(tile)
             room['player_hands'][player_sid] = hand
 
-            room_id = data.get('room_id')
             emit('chu_tile', {
                 'player': player_name,
                 'tile': tile
             }, room=room_id)
 
-            # 下一个玩家
             next_player_idx = (player_idx + 1) % len(room['players'])
             room['current_player'] = next_player_idx
 
@@ -210,7 +214,14 @@ def register_handlers(socketio):
                 'message': '请摸牌'
             }, room=next_player['sid'])
 
-    def _handle_peng(socketio, room, player_name, player_sid, hand, data):
+    def _handle_peng(
+        socketio: SocketIO,
+        room: Room,
+        player_name: str,
+        player_sid: str,
+        hand: list[str],
+        room_id: str
+    ) -> None:
         """处理碰牌"""
         last_tile = room['deposited_tiles'][-1] if room['deposited_tiles'] else None
         if last_tile and hand.count(last_tile) >= 2:
@@ -221,7 +232,6 @@ def register_handlers(socketio):
                 room['peng_tiles'][player_sid] = []
             room['peng_tiles'][player_sid].append(last_tile)
 
-            room_id = data.get('room_id')
             emit('peng_tile', {
                 'player': player_name,
                 'tile': last_tile
@@ -232,7 +242,14 @@ def register_handlers(socketio):
                 'message': '请出牌'
             }, room=player_sid)
 
-    def _handle_gang(socketio, room, player_name, player_sid, hand, data):
+    def _handle_gang(
+        socketio: SocketIO,
+        room: Room,
+        player_name: str,
+        player_sid: str,
+        hand: list[str],
+        room_id: str
+    ) -> None:
         """处理杠牌"""
         last_tile = room['deposited_tiles'][-1] if room['deposited_tiles'] else None
         if last_tile and hand.count(last_tile) >= 3:
@@ -243,13 +260,11 @@ def register_handlers(socketio):
                 room['gang_tiles'][player_sid] = []
             room['gang_tiles'][player_sid].append(last_tile)
 
-            room_id = data.get('room_id')
             emit('gang_tile', {
                 'player': player_name,
                 'tile': last_tile
             }, room=room_id)
 
-            # 杠完摸一张
             new_tile = room['all_tiles'][room['draw_index']]
             room['draw_index'] += 1
             hand.append(new_tile)
@@ -257,9 +272,14 @@ def register_handlers(socketio):
 
             emit('gang_mo', {'tile': new_tile}, room=player_sid)
 
-    def _handle_hu(socketio, room, player_name, tile, data):
+    def _handle_hu(
+        socketio: SocketIO,
+        room: Room,
+        player_name: str,
+        tile: str | None,
+        room_id: str
+    ) -> None:
         """处理胡牌"""
-        room_id = data.get('room_id')
         emit('hu_tile', {
             'player': player_name,
             'tile': tile
@@ -273,8 +293,8 @@ def register_handlers(socketio):
         room['game_status'] = 'ended'
 
     @socketio.on('leave_room')
-    def handle_leave_room(data):
-        room_id = data.get('room_id')
+    def handle_leave_room(data: dict) -> None:
+        room_id: str = data.get('room_id', '')
         room = get_room(room_id)
         if room:
             remove_player_from_room(room, request.sid)
